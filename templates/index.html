@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Hub & Share</title>
+    <meta name="description" content="Explore, filter, and share Google Cloud BigQuery release notes instantly.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-database-arrow-up"></i>
+                </div>
+                <div class="brand-info">
+                    <h1>BQ Release Hub</h1>
+                    <span class="sub-brand">Changelog Explorer</span>
+                </div>
+            </div>
+
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search release notes...">
+            </div>
+
+            <div class="sidebar-section">
+                <h2>Categories</h2>
+                <ul class="filter-list" id="category-filters">
+                    <li class="filter-item active" data-category="all">
+                        <span class="filter-name"><i class="fa-solid fa-list"></i> All Updates</span>
+                        <span class="badge badge-count" id="count-all">0</span>
+                    </li>
+                    <li class="filter-item" data-category="Feature">
+                        <span class="filter-name"><i class="fa-solid fa-wand-magic-sparkles text-feature"></i> Features</span>
+                        <span class="badge badge-count bg-feature" id="count-feature">0</span>
+                    </li>
+                    <li class="filter-item" data-category="Issue">
+                        <span class="filter-name"><i class="fa-solid fa-bug text-issue"></i> Issues / Fixes</span>
+                        <span class="badge badge-count bg-issue" id="count-issue">0</span>
+                    </li>
+                    <li class="filter-item" data-category="Deprecation">
+                        <span class="filter-name"><i class="fa-solid fa-triangle-exclamation text-deprecation"></i> Deprecations</span>
+                        <span class="badge badge-count bg-deprecation" id="count-deprecation">0</span>
+                    </li>
+                    <li class="filter-item" data-category="General">
+                        <span class="filter-name"><i class="fa-solid fa-circle-info text-general"></i> General</span>
+                        <span class="badge badge-count bg-general" id="count-general">0</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-section stats-panel">
+                <h2>Overview</h2>
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <span class="stat-val" id="stat-total">0</span>
+                        <span class="stat-lbl">Total Notes</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-val" id="stat-latest-date">-</span>
+                        <span class="stat-lbl">Latest Date</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="feed-source">
+                    <i class="fa-solid fa-rss text-rss"></i>
+                    <span>Feed: BigQuery Atom</span>
+                </div>
+                <div class="developer-info">
+                    <span>Powered by Flask & Vanilla JS</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Feed Column -->
+        <main class="main-content">
+            <header class="content-header">
+                <div class="header-title">
+                    <h2>Updates Timeline</h2>
+                    <p class="feed-status" id="feed-status-text">Last updated: checking...</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary btn-refresh" id="btn-refresh" title="Refresh Release Notes">
+                        <i class="fa-solid fa-arrows-rotate refresh-icon" id="refresh-icon"></i>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Loading State -->
+            <div class="loading-state" id="loading-state">
+                <div class="spinner-container">
+                    <div class="spinner"></div>
+                </div>
+                <h3>Fetching BigQuery updates...</h3>
+                <p>Reading live data from Google Cloud XML feeds.</p>
+            </div>
+
+            <!-- Error State -->
+            <div class="error-state hidden" id="error-state">
+                <div class="error-icon">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3>Unable to retrieve updates</h3>
+                <p id="error-message">Something went wrong while fetching the release notes.</p>
+                <button class="btn btn-secondary" id="btn-retry">
+                    <i class="fa-solid fa-arrows-rotate"></i> Try Again
+                </button>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state hidden" id="empty-state">
+                <div class="empty-icon">
+                    <i class="fa-solid fa-folder-open"></i>
+                </div>
+                <h3>No updates found</h3>
+                <p>Try clearing your search query or choosing another category.</p>
+            </div>
+
+            <!-- Timeline/Updates Feed -->
+            <div class="timeline-container hidden" id="timeline-container">
+                <div class="timeline-line"></div>
+                <div class="updates-list" id="updates-list">
+                    <!-- Update Cards will be dynamically inserted here -->
+                </div>
+            </div>
+        </main>
+
+        <!-- Twitter Compose Column -->
+        <aside class="composer-sidebar">
+            <div class="composer-card">
+                <div class="composer-header">
+                    <h3><i class="fa-brands fa-x-twitter"></i> Tweet Composer</h3>
+                    <span class="composer-subtitle">Share selected update to X/Twitter</span>
+                </div>
+
+                <div class="composer-body" id="composer-body-inactive">
+                    <div class="composer-placeholder">
+                        <i class="fa-solid fa-arrow-left-long"></i>
+                        <p>Select a specific release note from the timeline to prepare a Tweet.</p>
+                    </div>
+                </div>
+
+                <div class="composer-body hidden" id="composer-body-active">
+                    <div class="selected-meta">
+                        <div class="meta-row">
+                            <span class="meta-label">Selected:</span>
+                            <span class="meta-value badge" id="selected-badge">Feature</span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Date:</span>
+                            <span class="meta-value" id="selected-date">June 15, 2026</span>
+                        </div>
+                    </div>
+
+                    <!-- Template Selector -->
+                    <div class="template-section">
+                        <label class="section-label">Tweet Style Template</label>
+                        <div class="template-chips">
+                            <button class="chip active" data-template="announcement">Announcement</button>
+                            <button class="chip" data-template="summary">Summary</button>
+                            <button class="chip" data-template="quote">Quote</button>
+                        </div>
+                    </div>
+
+                    <!-- Tweet Edit Area -->
+                    <div class="tweet-box-container">
+                        <div class="tweet-user-avatar">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <div class="tweet-box-main">
+                            <textarea id="tweet-textarea" placeholder="What's happening? Edit your tweet here..." rows="6"></textarea>
+                            
+                            <div class="tweet-link-preview" id="tweet-link-preview">
+                                <div class="preview-icon">
+                                    <i class="fa-solid fa-link"></i>
+                                </div>
+                                <div class="preview-text">
+                                    <span class="preview-title">Google Cloud Release Notes</span>
+                                    <span class="preview-url" id="tweet-preview-url">docs.cloud.google.com</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Composer Footer -->
+                    <div class="composer-footer">
+                        <div class="character-counter-container">
+                            <svg class="progress-ring" width="30" height="30">
+                                <circle class="progress-ring__circle-bg" stroke="#1f2937" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                                <circle class="progress-ring__circle" stroke="#1d9bf0" stroke-width="3" fill="transparent" r="12" cx="15" cy="15" id="progress-circle"/>
+                            </svg>
+                            <span class="char-count" id="char-count-text">280</span>
+                        </div>
+                        
+                        <button class="btn btn-tweet" id="btn-send-tweet">
+                            <i class="fa-brands fa-x-twitter"></i> Tweet Now
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Mobile Composer Slide Up Drawer -->
+    <div class="mobile-drawer-overlay" id="mobile-drawer-overlay"></div>
+    <div class="mobile-drawer" id="mobile-drawer">
+        <div class="drawer-header">
+            <div class="drawer-handle"></div>
+            <div class="drawer-title-row">
+                <h3><i class="fa-brands fa-x-twitter"></i> Tweet Composer</h3>
+                <button class="btn-close-drawer" id="btn-close-drawer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div class="drawer-content" id="drawer-content-placeholder">
+            <!-- Dynamically cloned from composer-sidebar or handled in JS -->
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
